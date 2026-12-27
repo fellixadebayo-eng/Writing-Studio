@@ -5,6 +5,7 @@ import {
   Firestore,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
 } from 'firebase/firestore';
 import appletConfig from '../firebase-applet-config.json';
 
@@ -31,25 +32,25 @@ export const ALLOWED_EMAIL = 'fellixadebayo@gmail.com';
 const env = import.meta.env;
 
 export const firebaseConfig = {
-  apiKey: (env.VITE_FIREBASE_API_KEY as string | undefined) || appletConfig.apiKey || '',
+  apiKey: (env.VITE_FIREBASE_API_KEY as string | undefined) || appletConfig?.apiKey || '',
   authDomain:
-    (env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined) || appletConfig.authDomain || '',
+    (env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined) || appletConfig?.authDomain || '',
   projectId:
-    (env.VITE_FIREBASE_PROJECT_ID as string | undefined) || appletConfig.projectId || '',
+    (env.VITE_FIREBASE_PROJECT_ID as string | undefined) || appletConfig?.projectId || '',
   storageBucket:
     (env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined) ||
-    appletConfig.storageBucket ||
+    appletConfig?.storageBucket ||
     '',
   messagingSenderId:
     (env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined) ||
-    appletConfig.messagingSenderId ||
+    appletConfig?.messagingSenderId ||
     '',
-  appId: (env.VITE_FIREBASE_APP_ID as string | undefined) || appletConfig.appId || '',
+  appId: (env.VITE_FIREBASE_APP_ID as string | undefined) || appletConfig?.appId || '',
 };
 
 const firestoreDatabaseId =
   (env.VITE_FIREBASE_DATABASE_ID as string | undefined) ||
-  appletConfig.firestoreDatabaseId ||
+  appletConfig?.firestoreDatabaseId ||
   '';
 
 export const isFirebaseConfigured = Boolean(
@@ -69,10 +70,19 @@ if (isFirebaseConfigured) {
   try {
     appInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     authInstance = getAuth(appInstance);
-    // Wajib meneruskan firestoreDatabaseId eksplisit agar sesuai database yang diprovisikan
-    dbInstance = firestoreDatabaseId
-      ? getFirestore(appInstance, firestoreDatabaseId)
-      : getFirestore(appInstance);
+    // Gunakan long-polling agar koneksi Firestore stabil di dalam iframe/proxy
+    // sekaligus meneruskan firestoreDatabaseId eksplisit.
+    try {
+      dbInstance = initializeFirestore(
+        appInstance,
+        { experimentalForceLongPolling: true },
+        firestoreDatabaseId || undefined
+      );
+    } catch {
+      dbInstance = firestoreDatabaseId
+        ? getFirestore(appInstance, firestoreDatabaseId)
+        : getFirestore(appInstance);
+    }
     providerInstance = new GoogleAuthProvider();
     providerInstance.setCustomParameters({ prompt: 'select_account' });
   } catch (error) {
@@ -164,15 +174,27 @@ export function formatCloudErrorMessage(error: unknown): string {
   return 'Gagal menyinkronkan data ke cloud.';
 }
 
-async function testConnection(): Promise<void> {
+async function testConnection(attempt = 0): Promise<void> {
   if (!db) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes('the client is offline')) {
+      if (attempt < 1) {
+        window.setTimeout(() => {
+          void testConnection(attempt + 1);
+        }, 1200);
+        return;
+      }
+      console.warn('Firestore connection check could not reach server while booting:', message);
     }
   }
 }
 
-void testConnection();
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 500);
+}
