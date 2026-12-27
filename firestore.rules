@@ -1,0 +1,379 @@
+rules_version = '2';
+
+// Writing Studio — Hardened Private Firestore Security Rules
+// Hanya mengizinkan akses baca/tulis untuk akun Google terverifikasi:
+// email: fellixadebayo@gmail.com dengan UID cocok pada path users/{uid}/**
+//
+// Cara deploy manual (jika menggunakan Firebase CLI di luar AI Studio):
+//   firebase deploy --only firestore:rules
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net — default deny semua koleksi yang tidak terdaftar
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitive Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthorizedOwner(uid) {
+      return isSignedIn()
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'fellixadebayo@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedStringList(value, maxSize) {
+      return value is list
+        && value.size() <= maxSize
+        && (value.size() == 0 || value[0] is string);
+    }
+
+    function isBoundedMapList(value, maxSize) {
+      return value is list
+        && value.size() <= maxSize
+        && (value.size() == 0 || value[0] is map);
+    }
+
+    function isValidPosition(pos) {
+      return pos is map
+        && pos.keys().hasAll(['x', 'y'])
+        && pos.keys().hasOnly(['x', 'y'])
+        && pos.x is number
+        && pos.y is number;
+    }
+
+    function isValidOptionalHandle(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= 40);
+    }
+
+    function parentProjectExistsAfter(uid, projectId) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid)/projects/$(projectId));
+    }
+
+    // 3. Entity Validation Blueprints (dipakai pada create & update)
+    function isValidProject(data, uid, projectId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'genre', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'genre', 'description', 'createdAt', 'updatedAt'])
+        && data.id == projectId
+        && isValidId(data.id)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.genre is string && data.genre.size() <= 100
+        && data.description is string && data.description.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoryNode(data, uid, projectId, nodeId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'title', 'orderIndex',
+          'timelineLabel', 'synopsis', 'manuscript', 'position',
+          'characterIds', 'locationIds', 'versionHistory',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'title', 'orderIndex',
+          'timelineLabel', 'synopsis', 'manuscript', 'position',
+          'characterIds', 'locationIds', 'versionHistory',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == nodeId
+        && isValidId(data.id)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && data.title is string && data.title.size() <= 200
+        && data.orderIndex is number && data.orderIndex >= 1 && data.orderIndex <= 100000
+        && data.timelineLabel is string && data.timelineLabel.size() <= 120
+        && data.synopsis is string && data.synopsis.size() <= 5000
+        && data.manuscript is string && data.manuscript.size() <= 250000
+        && isValidPosition(data.position)
+        && isBoundedStringList(data.characterIds, 200)
+        && isBoundedStringList(data.locationIds, 200)
+        && isBoundedMapList(data.versionHistory, 50)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoryEdge(data, uid, projectId, edgeId) {
+      return data.keys().hasAll(['id', 'ownerId', 'projectId', 'source', 'target', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'projectId', 'source', 'target', 'sourceHandle', 'targetHandle', 'note', 'createdAt', 'updatedAt'])
+        && data.id == edgeId
+        && isValidId(data.id)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && isValidId(data.source)
+        && isValidId(data.target)
+        && isValidOptionalHandle(data, 'sourceHandle')
+        && isValidOptionalHandle(data, 'targetHandle')
+        && data.note is string && data.note.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCharacter(data, uid, projectId, characterId) {
+      return data.keys().hasAll(['id', 'ownerId', 'projectId', 'name', 'aliases', 'category', 'traits', 'backstory', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'projectId', 'name', 'aliases', 'category', 'traits', 'backstory', 'createdAt', 'updatedAt'])
+        && data.id == characterId
+        && isValidId(data.id)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 150
+        && isBoundedStringList(data.aliases, 30)
+        && data.category in ['protagonist', 'antagonist', 'supporting', 'minor', 'mention']
+        && isBoundedStringList(data.traits, 50)
+        && data.backstory is string && data.backstory.size() <= 20000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocation(data, uid, projectId, locationId) {
+      return data.keys().hasAll(['id', 'ownerId', 'projectId', 'name', 'region', 'description', 'significance', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'projectId', 'name', 'region', 'description', 'significance', 'createdAt', 'updatedAt'])
+        && data.id == locationId
+        && isValidId(data.id)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 150
+        && data.region is string && data.region.size() <= 150
+        && data.description is string && data.description.size() <= 10000
+        && data.significance is string && data.significance.size() <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRelationshipLog(data, uid, projectId, logId) {
+      return data.keys().hasAll(['id', 'ownerId', 'projectId', 'nodeId', 'fromCharacterId', 'toCharacterId', 'relationType', 'dynamicLabel', 'summary', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'projectId', 'nodeId', 'fromCharacterId', 'toCharacterId', 'relationType', 'dynamicLabel', 'summary', 'intensity', 'createdAt', 'updatedAt'])
+        && data.id == logId
+        && isValidId(data.id)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && isValidId(data.nodeId)
+        && isValidId(data.fromCharacterId)
+        && isValidId(data.toCharacterId)
+        && data.relationType is string && data.relationType.size() <= 120
+        && data.dynamicLabel is string && data.dynamicLabel.size() <= 120
+        && data.summary is string && data.summary.size() <= 4000
+        && (!('intensity' in data) || data.intensity == null || (data.intensity is number && data.intensity >= 0 && data.intensity <= 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Koleksi Privat Pengguna: users/{uid}/projects/{projectId}
+    match /users/{uid}/projects/{projectId} {
+      allow get: if isAuthorizedOwner(uid) && isValidId(projectId);
+      allow list: if isAuthorizedOwner(uid) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthorizedOwner(uid)
+        && isValidId(projectId)
+        && isValidProject(incoming(), uid, projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAuthorizedOwner(uid)
+        && isValidId(projectId)
+        && isValidProject(incoming(), uid, projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'genre', 'description', 'updatedAt']);
+
+      allow delete: if isAuthorizedOwner(uid) && isValidId(projectId);
+
+      // Subkoleksi Bab / Naskah
+      match /nodes/{nodeId} {
+        allow get: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(nodeId);
+        allow list: if isAuthorizedOwner(uid)
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.projectId == projectId;
+
+        allow create: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(nodeId)
+          && isValidStoryNode(incoming(), uid, projectId, nodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentProjectExistsAfter(uid, projectId);
+
+        allow update: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(nodeId)
+          && isValidStoryNode(incoming(), uid, projectId, nodeId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['position', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'orderIndex', 'timelineLabel', 'synopsis',
+              'manuscript', 'position', 'characterIds', 'locationIds',
+              'versionHistory', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(nodeId);
+      }
+
+      // Subkoleksi Jalur Hubungan Antarbab
+      match /edges/{edgeId} {
+        allow get: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(edgeId);
+        allow list: if isAuthorizedOwner(uid)
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.projectId == projectId;
+
+        allow create: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(edgeId)
+          && isValidStoryEdge(incoming(), uid, projectId, edgeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentProjectExistsAfter(uid, projectId);
+
+        allow update: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(edgeId)
+          && isValidStoryEdge(incoming(), uid, projectId, edgeId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'source', 'target', 'sourceHandle', 'targetHandle', 'note', 'updatedAt'
+          ]);
+
+        allow delete: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(edgeId);
+      }
+
+      // Subkoleksi Tokoh
+      match /characters/{characterId} {
+        allow get: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(characterId);
+        allow list: if isAuthorizedOwner(uid)
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.projectId == projectId;
+
+        allow create: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), uid, projectId, characterId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentProjectExistsAfter(uid, projectId);
+
+        allow update: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), uid, projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'aliases', 'category', 'traits', 'backstory', 'updatedAt'
+          ]);
+
+        allow delete: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(characterId);
+      }
+
+      // Subkoleksi Lokasi
+      match /locations/{locationId} {
+        allow get: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(locationId);
+        allow list: if isAuthorizedOwner(uid)
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.projectId == projectId;
+
+        allow create: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(locationId)
+          && isValidLocation(incoming(), uid, projectId, locationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentProjectExistsAfter(uid, projectId);
+
+        allow update: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(locationId)
+          && isValidLocation(incoming(), uid, projectId, locationId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'region', 'description', 'significance', 'updatedAt'
+          ]);
+
+        allow delete: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(locationId);
+      }
+
+      // Subkoleksi Log Dinamika Relasi
+      match /relationshipLogs/{logId} {
+        allow get: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(logId);
+        allow list: if isAuthorizedOwner(uid)
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.projectId == projectId;
+
+        allow create: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(logId)
+          && isValidRelationshipLog(incoming(), uid, projectId, logId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentProjectExistsAfter(uid, projectId);
+
+        allow update: if isAuthorizedOwner(uid)
+          && isValidId(projectId)
+          && isValidId(logId)
+          && isValidRelationshipLog(incoming(), uid, projectId, logId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'nodeId', 'fromCharacterId', 'toCharacterId', 'relationType',
+            'dynamicLabel', 'summary', 'intensity', 'updatedAt'
+          ]);
+
+        allow delete: if isAuthorizedOwner(uid) && isValidId(projectId) && isValidId(logId);
+      }
+    }
+  }
+}

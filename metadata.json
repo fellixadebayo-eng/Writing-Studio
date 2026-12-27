@@ -1,0 +1,6 @@
+{
+  "name": "Writing Studio",
+  "description": "Ruang kerja menulis multi-proyek dengan kanvas alur cerita interaktif, catatan hubungan antabab, dan manajemen struktur naratif.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

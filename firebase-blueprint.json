@@ -1,0 +1,143 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "Proyek cerita milik penulis yang terisolasi per akun.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "genre": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "genre", "description", "createdAt", "updatedAt"]
+    },
+    "StoryNode": {
+      "title": "StoryNode",
+      "description": "Satu bab cerita pada kanvas alur dan editor naskah.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "orderIndex": { "type": "number" },
+        "timelineLabel": { "type": "string", "maxLength": 120 },
+        "synopsis": { "type": "string", "maxLength": 5000 },
+        "manuscript": { "type": "string", "maxLength": 250000 },
+        "position": { "type": "object" },
+        "characterIds": { "type": "array" },
+        "locationIds": { "type": "array" },
+        "versionHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "title", "orderIndex", "timelineLabel", "synopsis", "manuscript", "position", "characterIds", "locationIds", "versionHistory", "createdAt", "updatedAt"]
+    },
+    "StoryEdge": {
+      "title": "StoryEdge",
+      "description": "Jalur hubungan antarbab pada kanvas alur.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "source": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "target": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceHandle": { "type": "string", "maxLength": 40 },
+        "targetHandle": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "source", "target", "note", "createdAt", "updatedAt"]
+    },
+    "Character": {
+      "title": "Character",
+      "description": "Entitas tokoh dalam database proyek.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "aliases": { "type": "array" },
+        "category": {
+          "type": "string",
+          "enum": ["protagonist", "antagonist", "supporting", "minor", "mention"]
+        },
+        "traits": { "type": "array" },
+        "backstory": { "type": "string", "maxLength": 20000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "name", "aliases", "category", "traits", "backstory", "createdAt", "updatedAt"]
+    },
+    "Location": {
+      "title": "Location",
+      "description": "Entitas lokasi dalam database proyek.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "region": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 10000 },
+        "significance": { "type": "string", "maxLength": 5000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "name", "region", "description", "significance", "createdAt", "updatedAt"]
+    },
+    "RelationshipLog": {
+      "title": "RelationshipLog",
+      "description": "Catatan dinamika perubahan relasi antartokoh pada suatu bab.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nodeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromCharacterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toCharacterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "relationType": { "type": "string", "maxLength": 120 },
+        "dynamicLabel": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "intensity": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "nodeId", "fromCharacterId", "toCharacterId", "relationType", "dynamicLabel", "summary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Metadata proyek cerita terisolasi milik penulis."
+    },
+    "/users/{uid}/projects/{projectId}/nodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/StoryNode" },
+      "description": "Subkoleksi bab dan naskah proyek."
+    },
+    "/users/{uid}/projects/{projectId}/edges/{edgeId}": {
+      "schema": { "$ref": "#/entities/StoryEdge" },
+      "description": "Subkoleksi koneksi alur antarbab."
+    },
+    "/users/{uid}/projects/{projectId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/Character" },
+      "description": "Subkoleksi database tokoh proyek."
+    },
+    "/users/{uid}/projects/{projectId}/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/Location" },
+      "description": "Subkoleksi database lokasi proyek."
+    },
+    "/users/{uid}/projects/{projectId}/relationshipLogs/{logId}": {
+      "schema": { "$ref": "#/entities/RelationshipLog" },
+      "description": "Subkoleksi log perubahan relasi antartokoh."
+    }
+  }
+}
