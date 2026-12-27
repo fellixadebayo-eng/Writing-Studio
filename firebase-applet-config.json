@@ -1,12 +1,10 @@
 {
-  "projectId": "crypto-casing-35gvv",
-  "appId": "1:41311137093:web:4552e579f82da5bc47622c",
-  "apiKey": "AIzaSyAB8i-mqcdTUT_MdNjTHrMSKQsefbWhLxI",
-  "authDomain": "crypto-casing-35gvv.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-writingstudio-3f32cdb2-c94f-445d-b37c-670b3b2d223e",
-  "storageBucket": "crypto-casing-35gvv.firebasestorage.app",
-  "messagingSenderId": "41311137093",
-  "measurementId": "",
-  "oAuthClientId": "41311137093-3ne3jk6hidld9sd5dsb48hf50kak5qqj.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "writing-studio-cd230",
+  "appId": "1:225890271358:web:47575206732bd03231982f",
+  "apiKey": "AIzaSyB_wyaKupCc-U-Cos2V2LGgRBanRSdoiCo",
+  "authDomain": "writing-studio-cd230.firebaseapp.com",
+  "firestoreDatabaseId": "",
+  "storageBucket": "writing-studio-cd230.firebasestorage.app",
+  "messagingSenderId": "225890271358",
+  "measurementId": ""
 }
