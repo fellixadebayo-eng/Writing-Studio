@@ -4,7 +4,6 @@ import { useTheme } from './hooks/useTheme';
 import { useProjects } from './hooks/useProjects';
 import { DashboardView } from './components/DashboardView';
 import { ProjectWorkspace } from './components/ProjectWorkspace';
-import { NavbarFallback } from './components/NavbarFallback';
 import { AuthGate, type AuthSession } from './components/AuthGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -70,9 +69,7 @@ function StudioShell({ user, isLocalFallback, onLogout }: AuthSession) {
   }, [flushCloudSync, onLogout]);
 
   return (
-    <>
-      <NavbarFallback theme={theme} onToggleTheme={toggleTheme} />
-      <main className="min-h-screen w-full bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <main className="min-h-[calc(100vh-4rem)] w-full bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         {activeProject ? (
           <ProjectWorkspace
             project={activeProject}
@@ -129,7 +126,6 @@ function StudioShell({ user, isLocalFallback, onLogout }: AuthSession) {
           />
         )}
       </main>
-    </>
   );
 }
 

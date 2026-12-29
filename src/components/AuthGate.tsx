@@ -124,7 +124,7 @@ export function AuthGate({ children }: AuthGateProps) {
     }
 
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[var(--bg-canvas)] px-5 py-16 text-[var(--text-primary)]">
+      <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center bg-[var(--bg-canvas)] px-5 py-16 text-[var(--text-primary)]">
         <div className="w-full max-w-lg rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 md:p-10">
           <div className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--accent)]">
             <Database className="h-5 w-5" strokeWidth={1.5} />
@@ -163,7 +163,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
   if (!authReady) {
     return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-[var(--bg-canvas)] px-5 text-[var(--text-primary)]">
+      <div className="flex min-h-[calc(100vh-4rem)] w-full flex-col items-center justify-center bg-[var(--bg-canvas)] px-5 text-[var(--text-primary)]">
         <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
         <p className="mt-4 font-mono text-xs tracking-wide text-[var(--text-muted)]">
           Memverifikasi sesi privat...
@@ -174,7 +174,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
   if (!user) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[var(--bg-canvas)] px-5 py-16 text-[var(--text-primary)]">
+      <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center bg-[var(--bg-canvas)] px-5 py-16 text-[var(--text-primary)]">
         <div className="w-full max-w-md rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
           {/* Header editorial */}
           <div className="border-b border-[var(--border-hairline)] px-8 pb-7 pt-8">

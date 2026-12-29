@@ -126,7 +126,7 @@ export function DashboardView({
   const totalEdges = projects.reduce((acc, p) => acc + p.edges.length, 0);
 
   return (
-    <div className="w-full px-5 pb-24 pt-28 md:px-10 md:pt-32 lg:px-14">
+    <div className="w-full px-5 pb-24 pt-10 md:px-10 md:pt-12 lg:px-14">
       {/* Editorial Lead Section */}
       <section className="border-b border-[var(--border-hairline)] pb-10 md:pb-12">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
