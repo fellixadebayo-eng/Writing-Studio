@@ -295,7 +295,7 @@ export function SettingsModal({
               <span>Gemini API Key (BYOK)</span>
             </div>
             <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-              Key disimpan langsung di <span className="font-mono">localStorage</span> browser Anda dan dikirim hanya ke endpoint Gemini (<span className="font-mono">gemini-2.5-flash</span>) saat mengekstrak metadata bab. Hindari menggunakan perangkat publik saat menyimpan key pribadi.
+              Key disimpan langsung di <span className="font-mono">localStorage</span> browser Anda dan dikirim hanya ke endpoint Gemini (<span className="font-mono">gemini-3.5-flash-lite</span>) saat mengekstrak metadata bab. Hindari menggunakan perangkat publik saat menyimpan key pribadi.
             </p>
 
             <div>

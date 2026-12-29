@@ -13,7 +13,7 @@ export interface ExtractChapterMetadataInput {
   locations: Location[];
 }
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 function buildCharacterContext(characters: Character[]): string {
   if (characters.length === 0) return '(Belum ada tokoh terdaftar)';
