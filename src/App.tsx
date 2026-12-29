@@ -21,6 +21,7 @@ function StudioShell({ user, isLocalFallback, onLogout }: AuthSession) {
     updateNode,
     deleteNode,
     createEdge,
+    updateEdge,
     updateEdgeNote,
     deleteEdge,
     addCharacter,
@@ -90,6 +91,7 @@ function StudioShell({ user, isLocalFallback, onLogout }: AuthSession) {
             onUpdateNode={updateNode}
             onDeleteNode={deleteNode}
             onCreateEdge={createEdge}
+            onUpdateEdge={updateEdge}
             onUpdateEdgeNote={updateEdgeNote}
             onDeleteEdge={deleteEdge}
             onAddCharacter={addCharacter}

@@ -165,12 +165,27 @@ export function useProjects({ uid, isLocalFallback }: UseProjectsOptions) {
       const now = new Date().toISOString();
       setProjects((prev) =>
         mapActiveProject(prev, activeProjectId, (project) => ({
-          ...project,
-          updatedAt: now,
-          edges: project.edges.map((edge) =>
-            edge.id === edgeId ? { ...edge, note, updatedAt: now } : edge
-          ),
+          ...project, updatedAt: now,
+          edges: project.edges.map((edge) => (edge.id === edgeId ? { ...edge, note, updatedAt: now } : edge)),
         }))
+      );
+    },
+    [activeProjectId]
+  );
+
+  const updateEdge = useCallback(
+    (edgeId: string, patch: { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }) => {
+      if (!activeProjectId || patch.source === patch.target) return;
+      const now = new Date().toISOString();
+      setProjects((prev) =>
+        mapActiveProject(prev, activeProjectId, (project) => {
+          const duplicate = project.edges.some((e) => e.id !== edgeId && e.source === patch.source && e.target === patch.target);
+          if (duplicate) return project;
+          return {
+            ...project, updatedAt: now,
+            edges: project.edges.map((edge) => (edge.id === edgeId ? { ...edge, ...patch, updatedAt: now } : edge)),
+          };
+        })
       );
     },
     [activeProjectId]
@@ -466,7 +481,7 @@ export function useProjects({ uid, isLocalFallback }: UseProjectsOptions) {
   return {
     projects, activeProject, activeProjectId, setActiveProjectId,
     createProject, deleteProject, addNode, updateNode, deleteNode,
-    createEdge, updateEdgeNote, deleteEdge,
+    createEdge, updateEdge, updateEdgeNote, deleteEdge,
     addCharacter, updateCharacter, deleteCharacter,
     addLocation, updateLocation, deleteLocation,
     addRelationshipLog, updateRelationshipLog, deleteRelationshipLog,

@@ -4,7 +4,6 @@ import {
   BackgroundVariant,
   ConnectionMode,
   Controls,
-  MarkerType,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
@@ -29,6 +28,14 @@ import {
 import { CloudSyncStatus, StoryNodePatch } from '../hooks/useProjects';
 import { StoryNodeCard, type StoryFlowNode } from './StoryNodeCard';
 import { StoryEdge as StoryEdgeComponent, type StoryFlowEdge } from './StoryEdge';
+import {
+  cleanupProjectEdgeOffsets,
+  loadProjectEdgeOffsets,
+  saveEdgeOffset,
+  type EdgeCurveOffset,
+  type ProjectEdgeOffsets,
+} from '../utils/edgeOffsets';
+import { buildFlowEdges, buildFlowNodes } from '../utils/flowBuilders';
 import { MobileTreeListView } from './MobileTreeListView';
 import { NodeInspectorPanel } from './NodeInspectorPanel';
 import { EdgeNoteModal } from './EdgeNoteModal';
@@ -47,6 +54,15 @@ interface CanvasWorkspaceProps {
     targetHandle?: string | null;
     note?: string;
   }) => void;
+  onUpdateEdge: (
+    edgeId: string,
+    patch: {
+      source: string;
+      target: string;
+      sourceHandle?: string | null;
+      targetHandle?: string | null;
+    }
+  ) => void;
   onUpdateEdgeNote: (edgeId: string, note: string) => void;
   onDeleteEdge: (edgeId: string) => void;
   onAddLocation: (input: { name: string }) => Location | null;
@@ -60,82 +76,6 @@ interface CanvasWorkspaceProps {
 const NODE_TYPES = { storyNode: StoryNodeCard };
 const EDGE_TYPES = { storyEdge: StoryEdgeComponent };
 
-function buildFlowNodes(
-  project: Project,
-  selectedNodeId: string | null,
-  prevNodes?: StoryFlowNode[]
-): StoryFlowNode[] {
-  const incomingCounts = new Map<string, number>();
-  const outgoingCounts = new Map<string, number>();
-
-  for (const edge of project.edges) {
-    outgoingCounts.set(edge.source, (outgoingCounts.get(edge.source) ?? 0) + 1);
-    incomingCounts.set(edge.target, (incomingCounts.get(edge.target) ?? 0) + 1);
-  }
-
-  const prevById = new Map((prevNodes ?? []).map((node) => [node.id, node]));
-
-  return project.nodes.map((storyNode) => {
-    const existing = prevById.get(storyNode.id);
-    const data = {
-      storyNode,
-      incomingCount: incomingCounts.get(storyNode.id) ?? 0,
-      outgoingCount: outgoingCounts.get(storyNode.id) ?? 0,
-    };
-
-    if (existing) {
-      // Preserve React Flow internal initialization state (measured, width, height, dragging)
-      return {
-        ...existing,
-        type: 'storyNode',
-        position: existing.dragging ? existing.position : storyNode.position,
-        selected:
-          selectedNodeId !== null
-            ? storyNode.id === selectedNodeId
-            : existing.selected,
-        data,
-      };
-    }
-
-    return {
-      id: storyNode.id,
-      type: 'storyNode',
-      position: storyNode.position,
-      selected: storyNode.id === selectedNodeId,
-      data,
-    };
-  });
-}
-
-function buildFlowEdges(
-  project: Project,
-  selectedEdgeId: string | null,
-  onSelectEdge: (edgeId: string) => void
-): StoryFlowEdge[] {
-  return project.edges.map((edge) => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    sourceHandle: edge.sourceHandle ?? undefined,
-    targetHandle: edge.targetHandle ?? undefined,
-    type: 'storyEdge',
-    selected: edge.id === selectedEdgeId,
-    markerEnd: {
-      type: MarkerType.ArrowClosed,
-      width: 14,
-      height: 14,
-      color:
-        edge.id === selectedEdgeId
-          ? 'var(--edge-selected)'
-          : 'var(--edge-stroke)',
-    },
-    data: {
-      note: edge.note,
-      onSelectEdge,
-    },
-  }));
-}
-
 function CanvasWorkspaceInner({
   project,
   cloudStatus,
@@ -143,6 +83,7 @@ function CanvasWorkspaceInner({
   onUpdateNode,
   onDeleteNode,
   onCreateEdge,
+  onUpdateEdge,
   onUpdateEdgeNote,
   onDeleteEdge,
   onAddLocation,
@@ -165,18 +106,54 @@ function CanvasWorkspaceInner({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
+  const [edgeOffsets, setEdgeOffsets] = useState<ProjectEdgeOffsets>(() =>
+    loadProjectEdgeOffsets(project.id)
+  );
 
   const handleSelectEdge = useCallback((edgeId: string) => {
     setSelectedNodeId(null);
     setSelectedEdgeId(edgeId);
   }, []);
 
+  const handleChangeEdgeOffset = useCallback(
+    (edgeId: string, offset: EdgeCurveOffset | null) => {
+      saveEdgeOffset(project.id, edgeId, offset);
+      setEdgeOffsets((prev) => {
+        if (!offset || (Math.abs(offset.x) < 2 && Math.abs(offset.y) < 2)) {
+          if (!(edgeId in prev)) return prev;
+          const next = { ...prev };
+          delete next[edgeId];
+          return next;
+        }
+        return {
+          ...prev,
+          [edgeId]: { x: Math.round(offset.x), y: Math.round(offset.y) },
+        };
+      });
+    },
+    [project.id]
+  );
+
+  const handleDeleteEdgeWithOffset = useCallback(
+    (edgeId: string) => {
+      saveEdgeOffset(project.id, edgeId, null);
+      setEdgeOffsets((prev) => {
+        if (!(edgeId in prev)) return prev;
+        const next = { ...prev };
+        delete next[edgeId];
+        return next;
+      });
+      onDeleteEdge(edgeId);
+    },
+    [project.id, onDeleteEdge]
+  );
+
   // Official React Flow state hooks ensure node initialization, measured dimensions, selection, and dragging work cleanly
   const [nodes, setNodes, baseOnNodesChange] = useNodesState<StoryFlowNode>(
     buildFlowNodes(project, null)
   );
   const [edges, setEdges, baseOnEdgesChange] = useEdgesState<StoryFlowEdge>(
-    buildFlowEdges(project, null, handleSelectEdge)
+    buildFlowEdges(project, null, edgeOffsets, handleSelectEdge, handleChangeEdgeOffset)
   );
 
   const lastProjectIdRef = useRef<string>(project.id);
@@ -187,20 +164,30 @@ function CanvasWorkspaceInner({
     lastProjectIdRef.current = project.id;
 
     if (projectSwitched) {
+      const nextOffsets = loadProjectEdgeOffsets(project.id);
       setSelectedNodeId(null);
       setSelectedEdgeId(null);
       setConnectSourceId(null);
+      setEdgeOffsets(nextOffsets);
       setNodes(buildFlowNodes(project, null));
-      setEdges(buildFlowEdges(project, null, handleSelectEdge));
+      setEdges(
+        buildFlowEdges(project, null, nextOffsets, handleSelectEdge, handleChangeEdgeOffset)
+      );
       return;
     }
 
     setNodes((prev) => buildFlowNodes(project, selectedNodeId, prev));
-  }, [project, selectedNodeId, setNodes, setEdges, handleSelectEdge]);
+  }, [project, selectedNodeId, setNodes, setEdges, handleSelectEdge, handleChangeEdgeOffset]);
 
   useEffect(() => {
-    setEdges(buildFlowEdges(project, selectedEdgeId, handleSelectEdge));
-  }, [project.edges, selectedEdgeId, handleSelectEdge, setEdges]);
+    const validIds = new Set(project.edges.map((e) => e.id));
+    if (cleanupProjectEdgeOffsets(project.id, validIds)) {
+      setEdgeOffsets(loadProjectEdgeOffsets(project.id));
+    }
+    setEdges(
+      buildFlowEdges(project, selectedEdgeId, edgeOffsets, handleSelectEdge, handleChangeEdgeOffset)
+    );
+  }, [project.id, project.edges, selectedEdgeId, edgeOffsets, handleSelectEdge, handleChangeEdgeOffset, setEdges]);
 
   // Refit view cleanly after switching back to canvas or switching project
   useEffect(() => {
@@ -252,6 +239,20 @@ function CanvasWorkspaceInner({
       });
     },
     [onCreateEdge]
+  );
+
+  const handleReconnect = useCallback(
+    (oldEdge: StoryFlowEdge, newConnection: Connection) => {
+      if (!newConnection.source || !newConnection.target) return;
+      if (newConnection.source === newConnection.target) return;
+      onUpdateEdge(oldEdge.id, {
+        source: newConnection.source,
+        target: newConnection.target,
+        sourceHandle: newConnection.sourceHandle,
+        targetHandle: newConnection.targetHandle,
+      });
+    },
+    [onUpdateEdge]
   );
 
   const handleAddChapter = useCallback(() => {
@@ -363,6 +364,9 @@ function CanvasWorkspaceInner({
                 onEdgesChange={handleEdgesChange}
                 onNodeDragStop={handleNodeDragStop}
                 onConnect={handleConnect}
+                onReconnect={handleReconnect}
+                edgesReconnectable
+                reconnectRadius={24}
                 connectionMode={ConnectionMode.Loose}
                 onNodeClick={(_, node) => {
                   setSelectedEdgeId(null);
@@ -462,7 +466,7 @@ function CanvasWorkspaceInner({
         targetNode={selectedEdge ? nodeMap.get(selectedEdge.target) : undefined}
         onClose={() => setSelectedEdgeId(null)}
         onSave={onUpdateEdgeNote}
-        onDelete={onDeleteEdge}
+        onDelete={handleDeleteEdgeWithOffset}
       />
 
       {/* Connect Node Modal */}

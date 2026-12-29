@@ -48,6 +48,15 @@ interface ProjectWorkspaceProps {
     targetHandle?: string | null;
     note?: string;
   }) => void;
+  onUpdateEdge: (
+    edgeId: string,
+    patch: {
+      source: string;
+      target: string;
+      sourceHandle?: string | null;
+      targetHandle?: string | null;
+    }
+  ) => void;
   onUpdateEdgeNote: (edgeId: string, note: string) => void;
   onDeleteEdge: (edgeId: string) => void;
   onAddCharacter: (input: {
@@ -130,6 +139,7 @@ export function ProjectWorkspace({
   onUpdateNode,
   onDeleteNode,
   onCreateEdge,
+  onUpdateEdge,
   onUpdateEdgeNote,
   onDeleteEdge,
   onAddCharacter,
@@ -312,6 +322,7 @@ export function ProjectWorkspace({
             onUpdateNode={onUpdateNode}
             onDeleteNode={onDeleteNode}
             onCreateEdge={onCreateEdge}
+            onUpdateEdge={onUpdateEdge}
             onUpdateEdgeNote={onUpdateEdgeNote}
             onDeleteEdge={onDeleteEdge}
             onAddLocation={onAddLocation}
